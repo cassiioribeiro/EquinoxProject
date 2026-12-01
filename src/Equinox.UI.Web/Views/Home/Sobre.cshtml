@@ -1,0 +1,59 @@
+@{
+    ViewData["Title"] = "Sobre";
+}
+
+<h1>Sobre o Equinox Project</h1>
+
+<p class="lead">
+    O Equinox é um projeto de referência em .NET que demonstra como construir uma aplicação
+    bem estruturada usando DDD, CQRS e Event Sourcing.
+</p>
+
+<h2 class="mt-4">Principais funcionalidades</h2>
+
+<div class="row">
+    <div class="col-md-6 mb-4">
+        <h4>Gestão de clientes</h4>
+        <p>
+            Listar, ver detalhes, cadastrar, editar e remover clientes. A consulta é pública;
+            cadastrar, editar e remover exigem login.
+        </p>
+        <a asp-area="" asp-controller="Customer" asp-action="Index">Ver lista de clientes</a>
+    </div>
+    <div class="col-md-6 mb-4">
+        <h4>Histórico de eventos</h4>
+        <p>
+            Com Event Sourcing, cada alteração em um cliente é registrada como um evento.
+            O histórico completo pode ser consultado na tela de detalhes do cliente.
+        </p>
+    </div>
+    <div class="col-md-6 mb-4">
+        <h4>Validação de domínio</h4>
+        <p>
+            Os comandos são validados com FluentValidation antes de chegar ao domínio, e os
+            erros aparecem diretamente no formulário.
+        </p>
+    </div>
+    <div class="col-md-6 mb-4">
+        <h4>Autenticação e autorização</h4>
+        <p>
+            Login e registro de usuários com ASP.NET Identity, controlando o acesso às
+            operações que alteram dados.
+        </p>
+        <a asp-area="Identity" asp-page="/Account/Login">Ir para o login</a>
+    </div>
+    <div class="col-md-6 mb-4">
+        <h4>API REST</h4>
+        <p>
+            As mesmas operações estão disponíveis em uma API REST em ASP.NET Core,
+            documentada com Swagger.
+        </p>
+    </div>
+    <div class="col-md-6 mb-4">
+        <h4>Arquitetura</h4>
+        <p>
+            Camadas separadas segundo DDD, CQRS com MediatR, mapeamento com AutoMapper e
+            persistência com Entity Framework Core.
+        </p>
+    </div>
+</div>
