@@ -5,8 +5,6 @@ namespace Equinox.UI.Web.Controllers
 {
     public abstract class BaseController : Controller
     {
-        private readonly ICollection<string> _errors = new List<string>();
-
         protected bool ResponseHasErrors(ValidationResult result)
         {
             if (result == null || result.IsValid) return false;
@@ -17,16 +15,6 @@ namespace Equinox.UI.Web.Controllers
             }
 
             return true;
-        }
-
-        protected void AddProcessError(string erro)
-        {
-            _errors.Add(erro);
-        }
-
-        public bool IsValidOperation()
-        {
-            return !_errors.Any();
         }
     }
 }
