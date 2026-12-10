@@ -10,10 +10,85 @@ Migração de versão do .NET ficou fora desta revisão (é outra tarefa).
 
 | Situação | Itens |
 |---|---|
+| **Próxima leva, prioridade máxima** | **13** |
 | Aceitas (todas aplicadas) | 1, 2, 3 |
 | Adiadas para depois da migração do .NET | 4, 5, 6 |
 | Adiadas sem prazo | 7, 8, 9 |
 | Recusadas | 10, 11, 12 |
+
+## Próxima leva de correções: PRIORIDADE MÁXIMA
+
+> Este item vem antes de qualquer outro da próxima leva. Sem ele, a API não funciona em Development.
+
+### 13. A API em Development não tem banco utilizável
+
+Encontrado em 09/12/2026, ao testar a migração para o .NET 10 (branch `net10`). **Não foi causado pela
+migração:** o problema está na configuração do código. O `docs/arquitetura.md` já suspeitava dele
+(seção de dúvidas, "A API em Development provavelmente não sobe como está").
+
+**Sintomas** (API rodando com `dotnet run --project src/Equinox.Services.Api --launch-profile "Self Hosted"`):
+
+| Rota | Resposta | Erro no log |
+|---|---|---|
+| `GET /customer` (e todas as rotas que leem ou gravam clientes e histórico) | 500 | `SqlException: Cannot open database "Equinox" requested by the login. The login failed.` |
+| `POST /account/enter` e `POST /account/new` | 500 | `ArgumentException: Connection string keyword 'server' is not supported.` (Microsoft.Data.Sqlite) |
+
+A API sobe, o Swagger abre e as rotas protegidas sem token respondem 401. O que falha é tudo que chega ao banco.
+A mensagem do EF sugerindo `EnableRetryOnFailure` é genérica e não é a causa.
+
+**Causas.** São duas, e as duas vêm de uma só raiz: o projeto só tem migrations para SQLite, mas a API em
+Development aponta para SQL Server.
+1. **Dados (`EquinoxContext`, `EventStoreSqlContext`):** `src/Equinox.Services.Api/Configurations/DatabaseConfig.cs`
+   usa sempre `UseSqlServer`, com `DefaultConnection` = `(localdb)\mssqllocaldb;Database=Equinox`
+   (`src/Equinox.Services.Api/appsettings.Development.json`). A API não aplica migrations nem seed, e nada
+   cria o banco `Equinox` no LocalDB.
+2. **Identity (`EquinoxIdentityContext`):** `AddIdentityDbContext` em
+   `src/Equinox.Infra.CrossCutting.Identity/Configuration/AspNetIdentityConfig.cs:39-54` usa `UseSqlite` sempre que
+   o ambiente é Development, inclusive na API, e recebe a mesma string de SQL Server. O SQLite recusa o
+   `Server=`, e por isso login e cadastro quebram.
+3. **Raiz:** as migrations existentes são todas `*_SQLite` (`src/Equinox.Infra.Data/Migrations/`,
+   `src/Equinox.Infra.CrossCutting.Identity/Migrations/`), com colunas `TEXT`/`INTEGER`. Não existe migration para
+   SQL Server. O `sql/GenerateDataBase.sql` é de 2016 (UTF-16) e não acompanha o schema atual.
+
+**Como resolver.** Recomendação: a API passa a usar SQLite em Development, igual ao site.
+
+É a menor correção. Segue o padrão que o site já usa (`src/Equinox.UI.Web/Configurations/DatabaseConfig.cs`) e o que o
+Identity já faz em Development, e aproveita as migrations que existem. Não precisa de pacote novo: o
+`Microsoft.EntityFrameworkCore.Sqlite` já chega à API pela referência ao projeto Identity.
+
+1. `src/Equinox.Services.Api/Configurations/DatabaseConfig.cs`: em Development, registrar `EquinoxContext` e
+   `EventStoreSqlContext` com `UseSqlite`. Fora de Development, manter o `UseSqlServer` como está (mesmo `if` do site).
+2. `src/Equinox.Services.Api/appsettings.Development.json`: trocar `DefaultConnection` por uma string SQLite.
+   Opção sugerida: compartilhar o banco do site, com `Data Source=../Equinox.UI.Web/EquinoxProject.db` (relativo ao
+   content root da API). Assim a API usa as tabelas, o usuário de seed e os clientes que o site cria.
+   - Requisito: subir o site uma vez antes, porque ele aplica as migrations e o seed em Development.
+   - Se preferir que a API seja independente, use um arquivo próprio (`Data Source=EquinoxApi.db`) e faça a API aplicar
+     as migrations dos 3 contextos ao subir em Development, como o `UseDbSeed()` do site. Nesse caso, ignore
+     o novo `.db` no `.gitignore`.
+3. Atualizar a documentação: `CLAUDE.md`, na frase "A API usa SQL Server LocalDB… e não aplica migrations nem seed",
+   e `docs/arquitetura.md`, na tabela "Ao subir" e nas duas dúvidas sobre a API e as migrations.
+4. Verificar:
+   - `dotnet build` e `dotnet test`.
+   - Subir o site, depois a API.
+   - `GET /customer` responde 200 com o cliente do seed.
+   - `POST /account/enter` com senha errada responde 400 com mensagem, não 500.
+   - `POST /customer` com o token de um usuário com `Customers=Write` responde 200.
+
+**Alternativa, se a decisão for usar SQL Server em Development:** é maior e não está recomendada para esta leva.
+- Gerar migrations próprias para SQL Server nos 3 contextos, em pastas ou projetos separados das de SQLite,
+  escolhidas por `MigrationsAssembly`.
+- Fazer o Identity usar SQL Server na API.
+- Criar o banco no LocalDB.
+- Requer a ferramenta `dotnet-ef`, que não está instalada, e por isso precisa de autorização.
+- Mexe em migrations, então leia antes o `docs/arquitetura.md`.
+
+**Risco relacionado (não faz parte do item 13):** em Staging, Testing e Produção, site e API usam `UseSqlServer` com
+essas mesmas migrations SQLite. Ninguém testou isso, e o problema tende a aparecer na primeira publicação fora de
+Development. A alternativa acima resolve isso também.
+
+| Risco | Ganho | Padrão |
+|---|---|---|
+| Baixo (recomendação) / Médio-alto (alternativa) | Alto: hoje a API não funciona em Development | Banco/migrations (consulte `docs/arquitetura.md`) |
 
 ## Aceitas
 

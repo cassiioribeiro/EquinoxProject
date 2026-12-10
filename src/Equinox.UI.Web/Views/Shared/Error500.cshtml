@@ -1,0 +1,22 @@
+@model Equinox.UI.Web.Models.ErrorViewModel
+@{
+    ViewData["Title"] = Model.Title;
+}
+
+<div class="row justify-content-center my-5">
+    <div class="col-md-8 col-lg-6">
+        <div class="card shadow-sm text-center">
+            <div class="card-body p-5">
+                <h1 class="h2 mb-3">@Model.Title</h1>
+                <p class="lead text-muted mb-4">@Model.Message</p>
+
+                @if (!string.IsNullOrEmpty(Model.RequestId))
+                {
+                    <p class="small text-muted mb-4 text-break">Código da requisição: @Model.RequestId</p>
+                }
+
+                <a class="btn btn-primary" asp-area="" asp-controller="Home" asp-action="Index">Voltar para o início</a>
+            </div>
+        </div>
+    </div>
+</div>
