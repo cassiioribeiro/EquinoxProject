@@ -4,7 +4,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## Comandos
 
-Os projetos usam `net9.0`. Qualquer SDK 9 ou mais recente compila (o CI usa 9.0.x).
+Os projetos usam `net10.0`. Qualquer SDK 10 ou mais recente compila (o CI usa 10.0.x).
 
 ```bash
 dotnet build                                                  # solution inteira (Equinox.sln)

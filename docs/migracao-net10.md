@@ -32,7 +32,9 @@ Nenhum pacote de terceiros muda de versão.
   `System.Formats.Asn1`, `System.Security.Cryptography.Pkcs` e `System.Security.Cryptography.Xml`.
   Arquivos: Infra.CrossCutting.Identity, Infra.Data, Services.Api e UI.Web.
 - `Microsoft.VisualStudio.Web.CodeGeneration.Design` `9.0.0` → `10.0.3` (UI.Web).
-- **Não mudam:** NetDevPack, FluentValidation, Azure.Identity, Newtonsoft.Json, Swashbuckle.*,
+- `Azure.Identity` `1.13.2` → `1.17.1` (Infra.Data e Infra.CrossCutting.Identity). Isso não estava no plano:
+  foi autorizado durante a execução por causa do erro NU1605 (veja Resultado). A licença continua MIT.
+- **Não mudam:** NetDevPack, FluentValidation, Newtonsoft.Json, Swashbuckle.*,
   Containers.Tools.Targets, `System.ComponentModel*`/`System.Security.Claims` antigos, e os pacotes de teste
   (xunit, Test.Sdk, coverlet, NetArchTest).
 
@@ -73,3 +75,42 @@ e registro no doc.
 
 ## Arquivos que vão mudar
 10 `.csproj`, 2 Dockerfiles, `.github/workflows/dotnet-core.yml`, `CLAUDE.md`, `docs/migracao-net10.md` (novo).
+
+## Resultado da execução (09/12/2026)
+
+### Ajustes além do plano (mínimos, necessários para compilar ou rodar)
+- **NU1605 (erro):** o `Microsoft.EntityFrameworkCore.SqlServer` 10.0.16 traz o `Microsoft.Data.SqlClient` 6.1.8,
+  que exige `Azure.Identity` >= 1.17.1. A referência direta à 1.13.2 virava downgrade, e o build falhava
+  em 4 projetos. Com o EF 10.0.0 o problema continuaria (>= 1.14.2). Solução: `Azure.Identity` 1.17.1, autorizada.
+- **launchSettings da API:** o SDK 10 recusa `"dotnetRunMessages": "true"` (string) e descarta o perfil
+  "Self Hosted" com o erro *"The JSON value could not be converted to System.Boolean"*. Sem o perfil, a API sobe
+  sem `ASPNETCORE_ENVIRONMENT=Development`, não carrega `AppSettings` e cai com NullReferenceException em
+  `AspNetIdentityConfig.AddJwtSupport`. Confirmei que o SDK 9.0.306 aceitava o valor. Troquei para `true` (booleano).
+
+### Avisos do build
+- **Antes (net9):** 26 avisos de vulnerabilidade, NU1902/NU1903, em `System.Security.Cryptography.Xml`/`Pkcs` 9.0.3.
+  Eles somem com a 10.0.16.
+- **Depois (net10), 0 erros:**
+  - NU1510 em `System.ComponentModel`, `System.Security.Claims` (Domain) e `System.Formats.Asn1` (Infra.Data):
+    o framework já traz esses pacotes. Mantidos, porque removê-los não faz parte da migração.
+  - NU1901 (baixa) em `NuGet.Packaging`/`NuGet.Protocol` 6.12.1. Vêm de forma transitiva do
+    `Microsoft.VisualStudio.Web.CodeGeneration.Design` 10.0.3 (a versão mais recente). Só registro.
+
+### Testes
+- `dotnet build`: ok. `dotnet test`: 7/7 testes de arquitetura passam.
+- **Site** (`dotnet watch`, SQLite):
+  - Sobe e aplica as migrations sem `PendingModelChangesWarning`, ou seja, o EF 10 não pede migration nova.
+  - Home, login, lista de clientes, /error/500 e /error/404 respondem 200; rota inexistente responde 404.
+  - Página protegida sem login → 302 para o login: o redirect do MVC continua.
+  - Login com senha errada → "Invalid login attempt", sem exceção.
+  - Login real não testado: a senha do usuário de seed não está no código.
+- **API:**
+  - Sobe com o perfil "Self Hosted" e o Swagger UI responde 200.
+  - POST/DELETE em /customer sem token ou com token inválido → 401 com `WWW-Authenticate: Bearer`.
+  - O GET /customer responde 500 porque o banco `Equinox` não existe no LocalDB desta máquina (a API não aplica
+    migrations). A conexão com o SQL Server pelo SqlClient 6.1.8 funciona. Isso não vem da migração.
+- **Docker:** não testado, porque o Docker Desktop não estava rodando.
+
+### Dívida anotada (fora do escopo)
+- Razor runtime compilation (obsoleta no .NET 10) segue ativa via `ASPNETCORE_HOSTINGSTARTUPASSEMBLIES`.
+- A API sobe sem `AppSettings` com NullReferenceException em vez de uma mensagem clara.
